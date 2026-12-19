@@ -71,8 +71,8 @@ class Repo(private val ctx: Context) {
      */
     fun fetch(): List<String> {
         val json = get(scheduleUrl(Target("group", group, group, "")))
-        val week = get("$API/schedule/current-week").trim().toInt()
         val monday = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        val week = currentWeek(monday)
         val fresh = Schedule.parse(json, monday, week) // проверяем, что ответ разбирается, до записи в кэш
         val old = if (cache.exists() && prefs.getString("cachedGroup", null) == group)
             runCatching { Schedule.parse(cache.readText(), monday, week) }.getOrNull() else null
@@ -99,6 +99,18 @@ class Repo(private val ctx: Context) {
             ?.also { it.hidden = Settings(ctx).hiddenSubjects }
     }
 
+    /**
+     * Номер учебной недели (1–4). Во время сессии и каникул БГУИР может не отдавать current-week —
+     * тогда считаем от последней известной недели, чтобы расписание всё равно обновилось.
+     */
+    private fun currentWeek(monday: LocalDate): Int {
+        runCatching { get("$API/schedule/current-week").trim().toInt() }
+            .getOrNull()?.takeIf { it in 1..4 }?.let { return it }
+        val (m0, w0) = anchor() ?: return 1
+        val weeks = java.time.temporal.ChronoUnit.WEEKS.between(m0, monday)
+        return (((w0 - 1 + weeks) % 4 + 4) % 4).toInt() + 1
+    }
+
     private fun anchor(): Pair<LocalDate, Int>? {
         val monday = prefs.getString("anchorMonday", null) ?: return null
         return LocalDate.parse(monday) to prefs.getInt("anchorWeek", 1)
@@ -108,8 +120,8 @@ class Repo(private val ctx: Context) {
     fun fetchOther(t: Target): Schedule {
         val json = get(scheduleUrl(t))
         val (monday, week) = anchor() ?: run {
-            val w = get("$API/schedule/current-week").trim().toInt()
-            LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) to w
+            val m = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+            m to currentWeek(m)
         }
         return Schedule.parse(json, monday, week)
     }
