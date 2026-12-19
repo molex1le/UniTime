@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  С 17.12.2026 *.bsuir.by подписан GlobalSign GCC R46 AlphaSSL CA 2025 (корень GlobalSign Root R46).
+  Сервер не всегда отдаёт промежуточный сертификат, а на части телефонов нет корня R46 —
+  поэтому кладём оба в приложение, только для доменов БГУИР. Системные сертификаты тоже остаются.
+-->
+<network-security-config>
+    <domain-config>
+        <domain includeSubdomains="true">bsuir.by</domain>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/bsuir_ca" />
+        </trust-anchors>
+    </domain-config>
+</network-security-config>
